@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e7490">
+<meta name="description" content="Cámaras y accesos en vivo de Lima: tráfico, plazas y playas, verificados el 23 de diciembre de 2026.">
+<title>Cámaras de Lima</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --fondo:#eef2f7; --tarjeta:#ffffff; --texto:#0f172a; --gris:#64748b;
+    --acento:#0e7490; --acento-fuerte:#155e75; --acento-suave:#cffafe; --sobre-acento:#ffffff;
+    --borde:#e2e8f0; --chip:#f1f5f9; --cabecera:rgba(255,255,255,.94);
+    --sombra:0 8px 26px rgba(15,23,42,.14); --sombra-suave:0 2px 10px rgba(15,23,42,.08);
+    --trafico:#f59e0b; --plaza:#8b5cf6; --playa:#0ea5e9; --puerto:#6366f1; --mapa:#16a34a;
+    --aviso:#fef3c7; --aviso-borde:#fcd34d; --aviso-texto:#78350f;
+  }
+  html[data-theme="dark"]{
+    --fondo:#0b1220; --tarjeta:#141d2f; --texto:#e8eef8; --gris:#94a3b8;
+    --acento:#22d3ee; --acento-fuerte:#67e8f9; --acento-suave:#0e3a45; --sobre-acento:#04212a;
+    --borde:#243044; --chip:#1c2740; --cabecera:rgba(11,18,32,.94);
+    --sombra:0 8px 26px rgba(0,0,0,.55); --sombra-suave:0 2px 10px rgba(0,0,0,.4);
+    --aviso:#3b2f0b; --aviso-borde:#a16207; --aviso-texto:#fde68a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;padding:0;overflow:hidden;overscroll-behavior:none}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:17px;line-height:1.4;color:var(--texto);background:var(--fondo);
+    transition:background-color .25s ease,color .25s ease;
+  }
+  button,input{font-family:inherit}
+  #mapa{position:fixed;inset:0;z-index:0;background:var(--fondo)}
+  .leaflet-container{background:var(--fondo);font-family:inherit}
+  .leaflet-control-attribution{font-size:10px}
+
+  #cabecera{
+    position:fixed;top:0;left:0;right:0;z-index:1200;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+    background:var(--cabecera);-webkit-backdrop-filter:saturate(180%) blur(14px);
+    backdrop-filter:saturate(180%) blur(14px);
+    border-bottom:1px solid var(--borde);box-shadow:var(--sombra-suave);
+  }
+  .fila-titulo{display:flex;align-items:center;gap:10px}
+  .fila-titulo h1{margin:0;font-size:1.12rem;font-weight:750;letter-spacing:.1px;flex:1 1 auto}
+  #sub{margin:2px 0 0;font-size:.76rem;color:var(--gris);font-weight:500}
+  #btnTema{
+    flex:0 0 auto;width:44px;height:44px;border-radius:14px;border:1px solid var(--borde);
+    background:var(--chip);color:var(--texto);font-size:1.15rem;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+  }
+  #btnTema:active{transform:scale(.94)}
+  .buscador{position:relative;margin-top:8px}
+  .buscador input{
+    width:100%;height:42px;padding:0 40px 0 38px;border-radius:12px;border:1px solid var(--borde);
+    background:var(--chip);color:var(--texto);font-size:16px;font-weight:500;outline:none;
+  }
+  .buscador input:focus{border-color:var(--acento);background:var(--tarjeta)}
+  .buscador .lupa{position:absolute;left:12px;top:0;height:42px;display:flex;align-items:center;color:var(--gris);pointer-events:none}
+  #limpiar{position:absolute;right:6px;top:5px;width:32px;height:32px;border:0;border-radius:50%;background:transparent;color:var(--gris);font-size:1.1rem;display:none;align-items:center;justify-content:center}
+  #limpiar.visible{display:flex}
+  .chips{display:flex;gap:7px;overflow-x:auto;overflow-y:hidden;margin:9px -14px 0;padding:1px 14px 3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:0 0 auto;min-height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--borde);
+    background:var(--chip);color:var(--texto);font-size:.87rem;font-weight:600;white-space:nowrap;
+    transition:background-color .18s,color .18s,border-color .18s,transform .12s;
+  }
+  .chip:active{transform:scale(.95)}
+  .chip[aria-pressed="true"]{background:var(--acento);border-color:var(--acento);color:var(--sobre-acento)}
+  .chip .pt{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle}
+
+  #panel{
+    position:fixed;left:0;right:0;bottom:0;z-index:1100;background:var(--tarjeta);
+    border-radius:22px 22px 0 0;box-shadow:var(--sombra);
+    height:56vh;display:flex;flex-direction:column;
+    transition:height .28s cubic-bezier(.22,.9,.3,1),background-color .25s ease;
+    border-top:1px solid var(--borde);
+  }
+  #panel.abierto{height:84vh}
+  #asa{padding:9px 0 5px;display:flex;justify-content:center;flex:0 0 auto;cursor:grab}
+  #asa span{width:42px;height:5px;border-radius:99px;background:var(--borde)}
+  .fila-panel{display:flex;align-items:center;gap:10px;padding:0 16px 8px;flex:0 0 auto}
+  #contador{font-size:.95rem;font-weight:700;flex:1 1 auto}
+  #contador small{font-weight:500;color:var(--gris);font-size:.8rem;display:block;margin-top:1px}
+  #btnPlegar{border:1px solid var(--borde);background:var(--chip);color:var(--texto);border-radius:10px;min-height:32px;padding:0 10px;font-size:.82rem;font-weight:600}
+  #scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px calc(20px + env(safe-area-inset-bottom));flex:1 1 auto}
+  #lista{list-style:none;margin:0;padding:0}
+  #lista li{margin:0 0 9px}
+  .tarjeta{
+    display:flex;align-items:stretch;gap:0;width:100%;padding:0;border-radius:14px;border:1px solid var(--borde);
+    background:var(--tarjeta);text-align:left;font-size:1rem;color:var(--texto);overflow:hidden;
+    box-shadow:var(--sombra-suave);transition:transform .12s ease,box-shadow .2s ease;
+  }
+  .tarjeta:active{transform:scale(.985)}
+  .barra{flex:0 0 6px;background:var(--trafico)}
+  .cuerpo{flex:1 1 auto;min-width:0;padding:11px 12px 12px}
+  .nom{display:block;font-weight:650;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .meta{display:block;font-size:.84rem;color:var(--gris);margin-top:3px}
+  .insignias{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .ins{
+    font-size:.72rem;font-weight:700;padding:3px 8px;border-radius:999px;letter-spacing:.2px;
+    background:var(--chip);color:var(--gris);border:1px solid var(--borde);
+  }
+  .ins.vivo{background:#dcfce7;color:#166534;border-color:#86efac}
+  .ins.aqui{background:var(--acento-suave);color:var(--acento-fuerte);border-color:var(--acento-suave)}
+  .ins.fuera{background:#fef9c3;color:#854d0e;border-color:#fde68a}
+  .accion{flex:0 0 46px;display:flex;align-items:center;justify-content:center;color:var(--gris);font-size:1.15rem}
+  .notas{margin:16px 2px 0;padding:14px;border-radius:14px;background:var(--aviso);border:1px solid var(--aviso-borde);color:var(--aviso-texto);font-size:.86rem}
+  .notas h3{margin:0 0 6px;font-size:.92rem}
+  .notas p{margin:0 0 8px}
+  .notas ul{margin:0;padding-left:18px}
+  .notas li{margin-bottom:4px}
+  .vacio{padding:26px 10px;text-align:center;color:var(--gris);font-size:.92rem}
+
+  /* ---------- ficha de la cámara ---------- */
+  #ficha{
+    position:fixed;inset:0;z-index:2000;background:var(--tarjeta);display:none;
+    flex-direction:column;
+  }
+  #ficha.visible{display:flex;animation:subir .26s cubic-bezier(.22,.9,.3,1)}
+  @keyframes subir{from{transform:translateY(18px);opacity:.6}to{transform:none;opacity:1}}
+  .ficha-cab{
+    display:flex;align-items:flex-start;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 14px 12px;
+    border-bottom:1px solid var(--borde);flex:0 0 auto;
+  }
+  .ficha-cab .txt{flex:1 1 auto;min-width:0}
+  #fichaNombre{margin:0;font-size:1.16rem;font-weight:750;line-height:1.22}
+  #fichaDistrito{margin:3px 0 0;font-size:.86rem;color:var(--gris);font-weight:500}
+  #cerrar{
+    flex:0 0 42px;width:42px;height:42px;border-radius:50%;border:1px solid var(--borde);
+    background:var(--chip);color:var(--texto);font-size:1.25rem;line-height:1;display:flex;align-items:center;justify-content:center;
+  }
+  #fichaCuerpo{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px 14px calc(24px + env(safe-area-inset-bottom));flex:1 1 auto}
+  #fichaInsignias{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:12px}
+  #fichaTexto{margin:0 0 12px;font-size:.97rem;line-height:1.5}
+  #fichaExtra{margin:0 0 16px;padding:11px 13px;border-radius:12px;background:var(--chip);border:1px solid var(--borde);font-size:.86rem;color:var(--gris);line-height:1.45}
+  .botones{display:flex;flex-direction:column;gap:9px;margin-bottom:14px}
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border-radius:14px;
+    border:1px solid var(--acento);background:var(--acento);color:var(--sobre-acento);
+    font-size:1rem;font-weight:700;text-decoration:none;padding:0 16px;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn.secundario{background:transparent;color:var(--acento);border-color:var(--borde)}
+  .marco{
+    position:relative;width:100%;border-radius:14px;overflow:hidden;border:1px solid var(--borde);
+    background:#0b1220;aspect-ratio:9/13;
+  }
+  .marco iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .marco.vacio{display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:.9rem;text-align:center;padding:20px;aspect-ratio:auto;min-height:120px;background:var(--chip)}
+  .pie-ficha{margin:12px 0 0;font-size:.8rem;color:var(--gris);line-height:1.45}
+
+  /* ---------- marcadores ---------- */
+  .pin{background:transparent;border:0}
+  .pin i{
+    display:block;width:26px;height:26px;border-radius:50% 50% 50% 6px;transform:rotate(-45deg);
+    border:2.5px solid #fff;box-shadow:0 2px 6px rgba(15,23,42,.35);
+    display:flex;align-items:center;justify-content:center;
+  }
+  .pin i b{transform:rotate(45deg);font-size:11px;line-height:1;color:#fff;font-weight:800}
+
+  @media (min-width:820px){
+    #panel{left:0;right:auto;top:0;bottom:0;width:420px;height:auto;border-radius:0;border-right:1px solid var(--borde);border-top:0;padding-top:118px}
+    #panel.abierto{height:auto}
+    #asa{display:none}
+    #ficha{left:auto;right:0;width:min(560px,60vw);box-shadow:var(--sombra);border-left:1px solid var(--borde)}
+  }
+</style>
+</head>
+<body>
+<div id="mapa" aria-label="Mapa de cámaras de Lima"></div>
+
+<header id="cabecera">
+  <div class="fila-titulo">
+    <div style="flex:1 1 auto;min-width:0">
+      <h1>Cámaras de Lima</h1>
+      <p id="sub">40 cámaras · verificadas el 23 dic 2026</p>
+    </div>
+    <button id="btnTema" aria-label="Cambiar de tema"></button>
+  </div>
+  <div class="buscador">
+    <span class="lupa" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg>
+    </span>
+    <input id="buscar" type="search" inputmode="search" placeholder="Buscar cámara o distrito" autocomplete="off">
+    <button id="limpiar" aria-label="Borrar búsqueda">✕</button>
+  </div>
+  <div class="chips" id="chips" role="group" aria-label="Filtros">
+    <button class="chip" data-tipo="todos" aria-pressed="true">Todas</button>
+    <button class="chip" data-tipo="trafico" aria-pressed="false"><span class="pt" style="background:var(--trafico)"></span>Tráfico</button>
+    <button class="chip" data-tipo="playa" aria-pressed="false"><span class="pt" style="background:var(--playa)"></span>Playas</button>
+    <button class="chip" data-tipo="plaza" aria-pressed="false"><span class="pt" style="background:var(--plaza)"></span>Plazas</button>
+    <button class="chip" data-tipo="mapa" aria-pressed="false"><span class="pt" style="background:var(--mapa)"></span>Mapa</button>
+    <button class="chip" data-solo="aqui" aria-pressed="false">Se ven aquí</button>
+  </div>
+</header>
+
+<section id="panel" class="abierto">
+  <div id="asa" role="button" tabindex="0" aria-label="Plegar o desplegar la lista"><span></span></div>
+  <div class="fila-panel">
+    <div id="contador">40 cámaras<small>Tráfico, plazas y playas</small></div>
+    <button id="btnPlegar">Plegar</button>
+  </div>
+  <div id="scroll">
+    <ul id="lista"></ul>
+    <div id="sinResultados" class="vacio" style="display:none">No hay cámaras con ese filtro.</div>
+    <div class="notas">
+      <h3>Qué se puede ver y qué no</h3>
+      <p>Las <strong>16 cámaras de tráfico</strong> son de la Municipalidad de Lima y se ven en el mapa de Claro: el reproductor no funciona dentro de otra página. Las <strong>4 cámaras fijas</strong> de SkylineWebcams también se abren aparte.</p>
+      <p>Las <strong>20 cámaras de playa</strong> de Mis Olas sí se ven aquí dentro, pero son <strong>grabación reciente</strong>, no transmisión en vivo: reproducen el último video disponible.</p>
+      <p><strong>Caídas el 23 dic 2026</strong> (no están en la lista, pueden volver): Barranco Plaza de Armas, Parque Kennedy, Playa Barranco, Malecón Grau de Chorrillos y Fortaleza del Real Felipe.</p>
+      <p><strong>Sin cámara pública:</strong> aeropuerto Jorge Chávez, puerto del Callao, Rutas de Lima, Línea Amarilla, Costa Verde y Metropolitano.</p>
+    </div>
+  </div>
+</section>
+
+<div id="ficha" role="dialog" aria-modal="true" aria-labelledby="fichaNombre">
+  <div class="ficha-cab">
+    <div class="txt">
+      <h2 id="fichaNombre">Cámara</h2>
+      <p id="fichaDistrito"></p>
+    </div>
+    <button id="cerrar" aria-label="Cerrar">✕</button>
+  </div>
+  <div id="fichaCuerpo">
+    <div id="fichaInsignias"></div>
+    <p id="fichaTexto"></p>
+    <p id="fichaExtra"></p>
+    <div class="botones" id="fichaBotones"></div>
+    <div id="marco" class="marco vacio">Aquí se ve el video.</div>
+    <p class="pie-ficha" id="fichaPie"></p>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var CAMARAS = [
+{
+"id": "t01",
+"nombre": "Peaje Villa",
+"distrito": "Villa El Salvador",
+"tipo": "trafico",
+"lat": -12.22679,
+"lon": -76.97045,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. km 19.5 de la Panamericana Sur.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t02",
+"nombre": "Peaje Punta Negra",
+"distrito": "Punta Negra",
+"tipo": "trafico",
+"lat": -12.36642,
+"lon": -76.78933,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. km 48 de la Panamericana Sur.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t03",
+"nombre": "Domo Quebrada Seca",
+"distrito": "Punta Hermosa",
+"tipo": "trafico",
+"lat": -12.33268,
+"lon": -76.8257,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. km 40 de la Panamericana Sur.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t04",
+"nombre": "Paradero Gallinazos",
+"distrito": "Puente Piedra",
+"tipo": "trafico",
+"lat": -11.89104,
+"lon": -77.07566,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. km 26.8 de la Panamericana Norte.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t05",
+"nombre": "Paradero Escuela PNP",
+"distrito": "Puente Piedra",
+"tipo": "trafico",
+"lat": -11.88854,
+"lon": -77.07116,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. km 26.3 de la Panamericana Norte.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t06",
+"nombre": "Peaje Plaza Villa",
+"distrito": "Villa El Salvador",
+"tipo": "trafico",
+"lat": -12.22459,
+"lon": -76.97245,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. km 30 de la Panamericana Sur.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t07",
+"nombre": "Peaje Epass Villa",
+"distrito": "Villa El Salvador",
+"tipo": "trafico",
+"lat": -12.22899,
+"lon": -76.96825,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. km 30 de la Panamericana Sur.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t08",
+"nombre": "Puente Atocongo",
+"distrito": "Santiago de Surco",
+"tipo": "trafico",
+"lat": -12.14963,
+"lon": -76.98313,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. Panamericana Sur, bajada a Atocongo.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t09",
+"nombre": "Av. Del Ejército cdra. 12",
+"distrito": "Miraflores",
+"tipo": "trafico",
+"lat": -12.1153,
+"lon": -77.04634,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "true",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. altura de la cuadra 12.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t10",
+"nombre": "Av. República de Panamá cdra. 39",
+"distrito": "Surquillo",
+"tipo": "trafico",
+"lat": -12.10932,
+"lon": -77.01851,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. altura de la cuadra 39.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t11",
+"nombre": "Paseo de la República 1786",
+"distrito": "Lince",
+"tipo": "trafico",
+"lat": -12.08247,
+"lon": -77.02688,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "true",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. cruce con la avenida Canadá.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t12",
+"nombre": "Av. Brasil cdra. 32",
+"distrito": "Magdalena del Mar",
+"tipo": "trafico",
+"lat": -12.08786,
+"lon": -77.06448,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. cruce con Javier Prado.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t13",
+"nombre": "Av. Del Ejército con Salaverry",
+"distrito": "Magdalena del Mar",
+"tipo": "trafico",
+"lat": -12.07659,
+"lon": -77.04232,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. cruce con la avenida Salaverry.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t14",
+"nombre": "Av. Sánchez Carrión con Punta del Este",
+"distrito": "Jesús María",
+"tipo": "trafico",
+"lat": -12.08703,
+"lon": -77.06243,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. cruce con la avenida Punta del Este.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t15",
+"nombre": "Av. La Marina cdra. 7",
+"distrito": "Pueblo Libre",
+"tipo": "trafico",
+"lat": -12.07807,
+"lon": -77.07894,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. altura de la cuadra 7.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "t16",
+"nombre": "Av. Prolongación Tacna cdra. 1",
+"distrito": "Rímac",
+"tipo": "trafico",
+"lat": -12.03424,
+"lon": -77.02927,
+"sitio": "https://www.claro.com.pe/traficoenvivo/",
+"embed": false,
+"vivo": "no_verificado",
+"nota": "Cámara de la Municipalidad de Lima emitida por Claro. altura de la cuadra 1.",
+"extra": "Se abre en el mapa de Claro: eliges el distrito y la cámara. Algunas pueden estar en mantenimiento."
+},
+{
+"id": "s01",
+"nombre": "Óvalo de Miraflores",
+"distrito": "Miraflores",
+"tipo": "plaza",
+"lat": -12.11922,
+"lon": -77.02907,
+"sitio": "https://www.skylinewebcams.com/es/webcam/peru/lima/lima/miraflores.html",
+"embed": false,
+"vivo": "true",
+"nota": "Vista del óvalo y el tráfico de Miraflores.",
+"extra": "Se abre en SkylineWebcams, que no permite ver la cámara dentro de otra página."
+},
+{
+"id": "s02",
+"nombre": "Panorámica de Miraflores",
+"distrito": "Miraflores",
+"tipo": "plaza",
+"lat": -12.12747,
+"lon": -77.03571,
+"sitio": "https://www.skylinewebcams.com/es/webcam/peru/lima/lima/panoramica-de-miraflores.html",
+"embed": false,
+"vivo": "true",
+"nota": "Vista amplia del malecón y la costa de Miraflores.",
+"extra": "Se abre en SkylineWebcams, que no permite ver la cámara dentro de otra página."
+},
+{
+"id": "s03",
+"nombre": "Playa Señoritas",
+"distrito": "Punta Hermosa",
+"tipo": "playa",
+"lat": -12.32527,
+"lon": -76.83497,
+"sitio": "https://www.skylinewebcams.com/es/webcam/peru/lima/lima/playa-senoritas-punta-hermosa.html",
+"embed": false,
+"vivo": "true",
+"nota": "Playa Señoritas, en Punta Hermosa.",
+"extra": "Se abre en SkylineWebcams, que no permite ver la cámara dentro de otra página."
+},
+{
+"id": "s04",
+"nombre": "San Bartolo",
+"distrito": "San Bartolo",
+"tipo": "playa",
+"lat": -12.38859,
+"lon": -76.78183,
+"sitio": "https://www.skylinewebcams.com/es/webcam/peru/lima/lima/san-bartolo.html",
+"embed": false,
+"vivo": "true",
+"nota": "Costa y olas de San Bartolo.",
+"extra": "Se abre en SkylineWebcams, que no permite ver la cámara dentro de otra página."
+},
+{
+"id": "m01",
+"nombre": "Playa Barranquito",
+"distrito": "Barranco",
+"tipo": "playa",
+"lat": -12.14357,
+"lon": -77.02656,
+"sitio": "https://misolas.com/cameras/107034",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "La playa de Barranco, junto al malecón.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m02",
+"nombre": "Los Yuyos",
+"distrito": "Barranco",
+"tipo": "playa",
+"lat": -12.15172,
+"lon": -77.02645,
+"sitio": "https://misolas.com/cameras/861498",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Olas de Los Yuyos, en Barranco.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m03",
+"nombre": "La Herradura",
+"distrito": "Chorrillos",
+"tipo": "playa",
+"lat": -12.17466,
+"lon": -77.03355,
+"sitio": "https://misolas.com/cameras/110484",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "La Herradura, en Chorrillos.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m04",
+"nombre": "La Herradura II",
+"distrito": "Chorrillos",
+"tipo": "playa",
+"lat": -12.17646,
+"lon": -77.03175,
+"sitio": "https://misolas.com/cameras/110485",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Segundo ángulo de La Herradura.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m05",
+"nombre": "Makaha",
+"distrito": "Miraflores",
+"tipo": "playa",
+"lat": -12.12899,
+"lon": -77.03668,
+"sitio": "https://misolas.com/cameras/107257",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Makaha, en Miraflores.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m06",
+"nombre": "Makaha II",
+"distrito": "Miraflores",
+"tipo": "playa",
+"lat": -12.12749,
+"lon": -77.03518,
+"sitio": "https://misolas.com/cameras/109804",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Segundo ángulo de Makaha.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m07",
+"nombre": "Pampilla",
+"distrito": "Miraflores",
+"tipo": "playa",
+"lat": -12.12398,
+"lon": -77.04149,
+"sitio": "https://misolas.com/cameras/107026",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "La Pampilla, en Miraflores.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m08",
+"nombre": "Pampilla II",
+"distrito": "Miraflores",
+"tipo": "playa",
+"lat": -12.12548,
+"lon": -77.04299,
+"sitio": "https://misolas.com/cameras/109802",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Segundo ángulo de La Pampilla.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m09",
+"nombre": "Punta Roquitas",
+"distrito": "Miraflores",
+"tipo": "playa",
+"lat": -12.12235,
+"lon": -77.04431,
+"sitio": "https://misolas.com/cameras/107725",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Punta Roquitas, en Miraflores.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m10",
+"nombre": "Punta Roquitas II",
+"distrito": "Miraflores",
+"tipo": "playa",
+"lat": -12.12115,
+"lon": -77.04551,
+"sitio": "https://misolas.com/cameras/109803",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Segundo ángulo de Punta Roquitas.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m11",
+"nombre": "Redondo",
+"distrito": "Miraflores",
+"tipo": "playa",
+"lat": -12.13185,
+"lon": -77.0335,
+"sitio": "https://misolas.com/cameras/108190",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Playa Redondo, en Miraflores.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m12",
+"nombre": "Caballeros",
+"distrito": "Punta Hermosa",
+"tipo": "playa",
+"lat": -12.32991,
+"lon": -76.83148,
+"sitio": "https://misolas.com/cameras/110241",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Playa Caballeros, en Punta Hermosa.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m13",
+"nombre": "Señoritas",
+"distrito": "Punta Hermosa",
+"tipo": "playa",
+"lat": -12.32347,
+"lon": -76.83317,
+"sitio": "https://misolas.com/cameras/110242",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Playa Señoritas, en Punta Hermosa.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m14",
+"nombre": "Pico Alto",
+"distrito": "Punta Hermosa",
+"tipo": "playa",
+"lat": -12.33324,
+"lon": -76.8299,
+"sitio": "https://misolas.com/cameras/110535",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Pico Alto, en Punta Hermosa.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m15",
+"nombre": "Punta Rocas",
+"distrito": "Punta Negra",
+"tipo": "playa",
+"lat": -12.35451,
+"lon": -76.81075,
+"sitio": "https://misolas.com/cameras/107350",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Punta Rocas, en Punta Negra.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m16",
+"nombre": "Peñascal",
+"distrito": "San Bartolo",
+"tipo": "playa",
+"lat": -12.38982,
+"lon": -76.78059,
+"sitio": "https://misolas.com/cameras/108814",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Peñascal, en San Bartolo.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m17",
+"nombre": "San Bartolo I",
+"distrito": "San Bartolo",
+"tipo": "playa",
+"lat": -12.38859,
+"lon": -76.78183,
+"sitio": "https://misolas.com/cameras/110565",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Playa de San Bartolo.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m18",
+"nombre": "San Bartolo II",
+"distrito": "San Bartolo",
+"tipo": "playa",
+"lat": -12.39019,
+"lon": -76.78023,
+"sitio": "https://misolas.com/cameras/110566",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Segundo ángulo de San Bartolo.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m19",
+"nombre": "Puerto Viejo",
+"distrito": "San Antonio (Cañete)",
+"tipo": "playa",
+"lat": -12.58202,
+"lon": -76.70494,
+"sitio": "https://misolas.com/cameras/110567",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Puerto Viejo, en San Antonio, Cañete.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "m20",
+"nombre": "Cerro Azul",
+"distrito": "Cerro Azul (Cañete)",
+"tipo": "playa",
+"lat": -13.02326,
+"lon": -76.48187,
+"sitio": "https://misolas.com/cameras/109740",
+"embed": true,
+"vivo": "no_verificado",
+"nota": "Cerro Azul, en Cañete.",
+"extra": "Grabación reciente en 4K, no transmisión en vivo: se reproduce el último video disponible."
+},
+{
+"id": "w01",
+"nombre": "Mapa de tráfico en vivo (Waze)",
+"distrito": "Lima",
+"tipo": "mapa",
+"lat": -12.146,
+"lon": -77.0206,
+"sitio": "https://embed.waze.com/iframe?zoom=13&lat=-12.1460&lon=-77.0206&pin=1",
+"embed": true,
+"vivo": "true",
+"nota": "Mapa de tráfico en vivo de Waze, con el estado de las calles al momento.",
+"extra": "Si el mapa no carga, ábrelo en waze.com/live-map."
+}
+];
+</script>
+<script>
+(function(){
+"use strict";
+
+var TIPOS = {
+  trafico:{etiqueta:"Tráfico", color:"#f59e0b", icono:"🚦"},
+  plaza:  {etiqueta:"Plaza",   color:"#8b5cf6", icono:"🏛"},
+  playa:  {etiqueta:"Playa",   color:"#0ea5e9", icono:"🌊"},
+  mapa:   {etiqueta:"Mapa",    color:"#16a34a", icono:"🗺"}
+};
+var SVG_LUNA='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+var SVG_SOL='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>';
+var CLAVE_TEMA="camaras:tema";
+
+function $(id){ return document.getElementById(id); }
+function normalizar(s){
+  s=(s||"").toLowerCase();
+  try{ s=s.normalize("NFD").replace(/[\u0300-\u036f]/g,""); }catch(e){}
+  return s;
+}
+
+var estado = { tipo:"todos", soloAqui:false, busqueda:"", seleccionada:null };
+
+var elPanel=$("panel"), elLista=$("lista"), elContador=$("contador"), elScroll=$("scroll");
+var elBuscar=$("buscar"), elLimpiar=$("limpiar"), elChips=$("chips"), elSin=$("sinResultados");
+var elFicha=$("ficha"), elMarco=$("marco");
+
+/* ---------------- mapa ---------------- */
+
+var mapa = L.map("mapa", {zoomControl:false, attributionControl:true, preferCanvas:false})
+  .setView([-12.16,-77.02], 12);
+L.control.zoom({position:"bottomright"}).addTo(mapa);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  maxZoom:19,
+  attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+}).addTo(mapa);
+
+var capa = L.layerGroup().addTo(mapa);
+var marcadores = {};
+
+function iconoPara(c){
+  var t = TIPOS[c.tipo] || TIPOS.trafico;
+  var glifo = c.tipo==="trafico" ? "▲" : (c.tipo==="playa" ? "≈" : (c.tipo==="mapa" ? "◎" : "◆"));
+  return L.divIcon({
+    className:"pin", iconSize:[26,26], iconAnchor:[13,26], popupAnchor:[0,-24],
+    html:'<i style="background:'+t.color+'"><b>'+glifo+'</b></i>'
+  });
+}
+
+function pintarMapa(lista){
+  capa.clearLayers(); marcadores={};
+  lista.forEach(function(c){
+    if(c.tipo==="mapa") return;
+    var m = L.marker([c.lat,c.lon], {icon:iconoPara(c), title:c.nombre, keyboard:false});
+    m.on("click", function(){ abrirFicha(c); });
+    m.addTo(capa);
+    marcadores[c.id]=m;
+  });
+}
+
+/* ---------------- lista ---------------- */
+
+function insigniaEstado(c){
+  if(c.tipo==="mapa") return '<span class="ins vivo">En vivo</span>';
+  if(c.vivo==="true") return '<span class="ins vivo">En vivo</span>';
+  if(c.vivo==="false") return '<span class="ins">Caída</span>';
+  return '<span class="ins">Activa hoy</span>';
+}
+
+function insigniaModo(c){
+  if(c.embed && c.tipo==="mapa") return '<span class="ins aqui">Mapa aquí</span>';
+  if(c.embed) return '<span class="ins aqui">Se ve aquí · grabación</span>';
+  return '<span class="ins fuera">Se abre aparte</span>';
+}
+
+function tarjetaHTML(c){
+  var t = TIPOS[c.tipo] || TIPOS.trafico;
+  var meta = c.distrito + " · " + t.etiqueta;
+  return '<button class="tarjeta" data-id="'+c.id+'">'+
+    '<span class="barra" style="background:'+t.color+'"></span>'+
+    '<span class="cuerpo">'+
+      '<span class="nom">'+escapar(c.nombre)+'</span>'+
+      '<span class="meta">'+escapar(meta)+'</span>'+
+      '<span class="insignias">'+insigniaEstado(c)+insigniaModo(c)+'</span>'+
+    '</span>'+
+    '<span class="accion">'+(c.embed?"▶":"↗")+'</span>'+
+  '</button>';
+}
+
+function escapar(s){
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function filtrar(){
+  var q = normalizar(estado.busqueda);
+  return CAMARAS.filter(function(c){
+    if(estado.tipo!=="todos" && c.tipo!==estado.tipo) return false;
+    if(estado.soloAqui && !c.embed) return false;
+    if(!q) return true;
+    var texto = normalizar(c.nombre+" "+c.distrito+" "+(TIPOS[c.tipo]||{}).etiqueta);
+    return texto.indexOf(q)>=0;
+  });
+}
+
+function render(){
+  var lista = filtrar();
+  lista.sort(function(a,b){
+    var oa = a.tipo==="mapa"?0:1, ob = b.tipo==="mapa"?0:1;
+    if(oa!==ob) return oa-ob;
+    return a.nombre.localeCompare(b.nombre,"es");
+  });
+  var html = "";
+  for(var i=0;i<lista.length;i++) html += '<li>'+tarjetaHTML(lista[i])+'</li>';
+  elLista.innerHTML = html;
+  elSin.style.display = lista.length ? "none" : "block";
+  var n = lista.length;
+  elContador.innerHTML = n + (n===1?" cámara":" cámaras") +
+    '<small>' + (estado.soloAqui ? "Solo las que se ven aquí" : "Tráfico, plazas y playas") + '</small>';
+  pintarMapa(lista);
+  Array.prototype.forEach.call(elLista.querySelectorAll(".tarjeta"), function(b){
+    b.addEventListener("click", function(){
+      var c = CAMARAS.filter(function(x){ return x.id===b.getAttribute("data-id"); })[0];
+      if(c) abrirFicha(c);
+    });
+  });
+}
+
+/* ---------------- ficha ---------------- */
+
+function abrirFicha(c){
+  estado.seleccionada = c;
+  var t = TIPOS[c.tipo] || TIPOS.trafico;
+  $("fichaNombre").textContent = c.nombre;
+  $("fichaDistrito").textContent = c.distrito + " · " + t.etiqueta;
+  $("fichaInsignias").innerHTML = insigniaEstado(c) + insigniaModo(c);
+  $("fichaTexto").textContent = c.nota || "";
+  $("fichaExtra").textContent = c.extra || "";
+  $("fichaExtra").style.display = c.extra ? "block" : "none";
+
+  var botones = "";
+  if(c.embed){
+    botones += '<button class="btn" id="btnAqui">'+(c.tipo==="mapa"?"Ver el mapa aquí":"Ver el video aquí")+'</button>';
+  } else {
+    botones += '<a class="btn" href="'+escapar(c.sitio)+'" target="_blank" rel="noopener">Ver en vivo ↗</a>';
+  }
+  botones += '<a class="btn secundario" href="'+escapar(c.sitio)+'" target="_blank" rel="noopener">Abrir en su sitio ↗</a>';
+  $("fichaBotones").innerHTML = botones;
+
+  elMarco.className = "marco vacio";
+  elMarco.innerHTML = c.embed
+    ? "Toca "+(c.tipo==="mapa"?"“Ver el mapa aquí”":"“Ver el video aquí”")+" para cargarlo."
+    : "Esta cámara solo se ve en su propia página.";
+
+  $("fichaPie").textContent = c.embed
+    ? (c.tipo==="mapa" ? "Mapa de Waze incrustado. Se mueve y hace zoom como el original." : "Video de Mis Olas incrustado. Es grabación reciente, no transmisión en vivo.")
+    : "Se abre en una pestaña nueva, en el sitio de la fuente.";
+
+  var b = $("btnAqui");
+  if(b){
+    b.addEventListener("click", function(){
+      elMarco.className = "marco";
+      elMarco.innerHTML = '<iframe src="'+escapar(c.sitio)+'" title="'+escapar(c.nombre)+'" allow="autoplay; fullscreen; encrypted-media" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>';
+      b.disabled = true;
+      b.textContent = "Cargando…";
+    });
+  }
+  elFicha.classList.add("visible");
+  document.body.style.overflow = "hidden";
+}
+
+function cerrarFicha(){
+  elFicha.classList.remove("visible");
+  elMarco.className = "marco vacio";
+  elMarco.innerHTML = "";
+  estado.seleccionada = null;
+}
+
+/* ---------------- tema ---------------- */
+
+function aplicarTema(t){
+  document.documentElement.setAttribute("data-theme", t);
+  $("btnTema").innerHTML = t==="dark" ? SVG_SOL : SVG_LUNA;
+  $("btnTema").setAttribute("aria-label", t==="dark"?"Cambiar a modo claro":"Cambiar a modo oscuro");
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if(meta) meta.setAttribute("content", t==="dark" ? "#0b1220" : "#0e7490");
+  try{ localStorage.setItem(CLAVE_TEMA, t); }catch(e){}
+}
+function temaInicial(){
+  var g=null;
+  try{ g = localStorage.getItem(CLAVE_TEMA); }catch(e){}
+  if(g==="dark"||g==="light") return g;
+  return (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+}
+
+/* ---------------- eventos ---------------- */
+
+elBuscar.addEventListener("input", function(){
+  estado.busqueda = elBuscar.value;
+  elLimpiar.classList.toggle("visible", !!elBuscar.value);
+  render();
+});
+elLimpiar.addEventListener("click", function(){
+  elBuscar.value=""; estado.busqueda="";
+  elLimpiar.classList.remove("visible");
+  elBuscar.focus(); render();
+});
+
+elChips.addEventListener("click", function(ev){
+  var b = ev.target.closest(".chip");
+  if(!b) return;
+  if(b.hasAttribute("data-solo")){
+    estado.soloAqui = !estado.soloAqui;
+    b.setAttribute("aria-pressed", estado.soloAqui ? "true":"false");
+  } else {
+    estado.tipo = b.getAttribute("data-tipo");
+    Array.prototype.forEach.call(elChips.querySelectorAll(".chip[data-tipo]"), function(x){
+      x.setAttribute("aria-pressed", x===b ? "true":"false");
+    });
+  }
+  render();
+  elScroll.scrollTop = 0;
+});
+
+$("btnTema").addEventListener("click", function(){
+  aplicarTema(document.documentElement.getAttribute("data-theme")==="dark" ? "light":"dark");
+});
+
+$("cerrar").addEventListener("click", cerrarFicha);
+elFicha.addEventListener("click", function(ev){ if(ev.target===elFicha) cerrarFicha(); });
+document.addEventListener("keydown", function(ev){ if(ev.key==="Escape") cerrarFicha(); });
+
+function plegar(){
+  var abierto = elPanel.classList.toggle("abierto");
+  $("btnPlegar").textContent = abierto ? "Plegar" : "Ver lista";
+}
+$("btnPlegar").addEventListener("click", plegar);
+$("asa").addEventListener("click", plegar);
+$("asa").addEventListener("keydown", function(ev){ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); plegar(); } });
+
+/* ---------------- arranque ---------------- */
+
+aplicarTema(temaInicial());
+render();
+setTimeout(function(){ mapa.invalidateSize(); }, 220);
+window.addEventListener("resize", function(){ mapa.invalidateSize(); });
+})();
+</script>
+</body>
+</html>
