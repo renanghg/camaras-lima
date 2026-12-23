@@ -74,11 +74,11 @@
   #panel{
     position:fixed;left:0;right:0;bottom:0;z-index:1100;background:var(--tarjeta);
     border-radius:22px 22px 0 0;box-shadow:var(--sombra);
-    height:56vh;display:flex;flex-direction:column;
+    height:52vh;display:flex;flex-direction:column;
     transition:height .28s cubic-bezier(.22,.9,.3,1),background-color .25s ease;
     border-top:1px solid var(--borde);
   }
-  #panel.abierto{height:84vh}
+  #panel.abierto{height:86vh}
   #asa{padding:9px 0 5px;display:flex;justify-content:center;flex:0 0 auto;cursor:grab}
   #asa span{width:42px;height:5px;border-radius:99px;background:var(--borde)}
   .fila-panel{display:flex;align-items:center;gap:10px;padding:0 16px 8px;flex:0 0 auto}
@@ -176,7 +176,7 @@
   <div class="fila-titulo">
     <div style="flex:1 1 auto;min-width:0">
       <h1>Cámaras de Lima</h1>
-      <p id="sub">40 cámaras · verificadas el 23 dic 2026</p>
+      <p id="sub">Verificadas el 23 dic 2026</p>
     </div>
     <button id="btnTema" aria-label="Cambiar de tema"></button>
   </div>
@@ -197,11 +197,11 @@
   </div>
 </header>
 
-<section id="panel" class="abierto">
+<section id="panel">
   <div id="asa" role="button" tabindex="0" aria-label="Plegar o desplegar la lista"><span></span></div>
   <div class="fila-panel">
     <div id="contador">40 cámaras<small>Tráfico, plazas y playas</small></div>
-    <button id="btnPlegar">Plegar</button>
+    <button id="btnPlegar">Ver lista</button>
   </div>
   <div id="scroll">
     <ul id="lista"></ul>
@@ -1014,6 +1014,8 @@ $("asa").addEventListener("keydown", function(ev){ if(ev.key==="Enter"||ev.key==
 /* ---------------- arranque ---------------- */
 
 aplicarTema(temaInicial());
+var nCams = CAMARAS.filter(function(c){return c.tipo!=="mapa";}).length;
+$("sub").textContent = nCams + " cámaras y un mapa de tráfico · verificadas el 23 dic 2026";
 render();
 setTimeout(function(){ mapa.invalidateSize(); }, 220);
 window.addEventListener("resize", function(){ mapa.invalidateSize(); });
