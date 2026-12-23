@@ -34,6 +34,7 @@
   #mapa{position:fixed;inset:0;z-index:0;background:var(--fondo)}
   .leaflet-container{background:var(--fondo);font-family:inherit}
   .leaflet-control-attribution{font-size:10px}
+  html[data-theme="dark"] .leaflet-tile{filter:brightness(.72) invert(1) contrast(.92) hue-rotate(185deg) saturate(.55)}
 
   #cabecera{
     position:fixed;top:0;left:0;right:0;z-index:1200;
@@ -146,7 +147,7 @@
   .btn.secundario{background:transparent;color:var(--acento);border-color:var(--borde)}
   .marco{
     position:relative;width:100%;border-radius:14px;overflow:hidden;border:1px solid var(--borde);
-    background:#0b1220;aspect-ratio:9/13;
+    background:#0b1220;aspect-ratio:4/5;
   }
   .marco iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
   .marco.vacio{display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:.9rem;text-align:center;padding:20px;aspect-ratio:auto;min-height:120px;background:var(--chip)}
@@ -887,8 +888,10 @@ function render(){
   for(var i=0;i<lista.length;i++) html += '<li>'+tarjetaHTML(lista[i])+'</li>';
   elLista.innerHTML = html;
   elSin.style.display = lista.length ? "none" : "block";
-  var n = lista.length;
-  elContador.innerHTML = n + (n===1?" cámara":" cámaras") +
+  var nMapas = 0, nCams = 0;
+  lista.forEach(function(c){ if(c.tipo==="mapa") nMapas++; else nCams++; });
+  var titulo = nCams + (nCams===1?" cámara":" cámaras") + (nMapas ? " + mapa" : "");
+  elContador.innerHTML = titulo +
     '<small>' + (estado.soloAqui ? "Solo las que se ven aquí" : "Tráfico, plazas y playas") + '</small>';
   pintarMapa(lista);
   Array.prototype.forEach.call(elLista.querySelectorAll(".tarjeta"), function(b){
@@ -936,6 +939,15 @@ function abrirFicha(c){
       elMarco.innerHTML = '<iframe src="'+escapar(c.sitio)+'" title="'+escapar(c.nombre)+'" allow="autoplay; fullscreen; encrypted-media" allowfullscreen loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>';
       b.disabled = true;
       b.textContent = "Cargando…";
+      var marco = elMarco.querySelector("iframe");
+      if(marco){
+        marco.addEventListener("load", function(){
+          b.style.display = "none";
+          $("fichaPie").textContent = c.tipo==="mapa"
+            ? "Mapa de Waze en vivo. Se mueve y hace zoom como el original."
+            : "Video de Mis Olas cargado. Es grabación reciente, no transmisión en vivo.";
+        });
+      }
     });
   }
   elFicha.classList.add("visible");
@@ -1015,7 +1027,7 @@ $("asa").addEventListener("keydown", function(ev){ if(ev.key==="Enter"||ev.key==
 
 aplicarTema(temaInicial());
 var nCams = CAMARAS.filter(function(c){return c.tipo!=="mapa";}).length;
-$("sub").textContent = nCams + " cámaras y un mapa de tráfico · verificadas el 23 dic 2026";
+$("sub").textContent = nCams + " cámaras y un mapa · 23 dic 2026";
 render();
 setTimeout(function(){ mapa.invalidateSize(); }, 220);
 window.addEventListener("resize", function(){ mapa.invalidateSize(); });
